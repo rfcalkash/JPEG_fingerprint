@@ -1,0 +1,442 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "jpegfp.extract/2 — одна запись (одна строка NDJSON)",
+  "description": "Контракт вывода jpegfp. Всё внутри fingerprint зависит только от структуры файла и версии spec; сравнивать/соединять можно лишь записи с одинаковыми spec и hash_alg. additionalProperties=false намеренно: любое изменение вывода должно сопровождаться изменением схемы.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/okRecord"
+    },
+    {
+      "$ref": "#/$defs/errorRecord"
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "size_bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 всего файла; null, если файл не удалось прочитать",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "param": {
+      "type": "object",
+      "required": [
+        "status",
+        "hash",
+        "size_bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "absent",
+            "partial",
+            "heuristic"
+          ],
+          "description": "absent — данных нет (hash — хэш пустого значения); partial — разбор прерван; heuristic — сработал запасной вариант эвристики (MakerNote: найдена только сигнатура)"
+        },
+        "hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "размер хэшируемого значения до хэширования"
+        },
+        "canonical": {
+          "type": "string",
+          "description": "текстовые параметры (exif, segments, exif_layout, makernote): строка, от которой взят хэш; опущена, если значения нет"
+        },
+        "data_base64": {
+          "type": "string",
+          "description": "только с --with raw; бинарные таблицы DQT/DHT"
+        }
+      }
+    },
+    "okRecord": {
+      "type": "object",
+      "required": [
+        "format",
+        "spec",
+        "hash_alg",
+        "file",
+        "status",
+        "claimed",
+        "fingerprint",
+        "descriptors",
+        "diagnostics"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "jpegfp.extract/2"
+        },
+        "spec": {
+          "type": "string",
+          "pattern": "^jpegfp-fp/[0-9]+$"
+        },
+        "hash_alg": {
+          "const": "sha256"
+        },
+        "extracted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "file": {
+          "$ref": "#/$defs/file"
+        },
+        "status": {
+          "const": "ok"
+        },
+        "claimed": {
+          "description": "что файл сообщает о себе (EXIF); не проверено",
+          "type": "object",
+          "required": [
+            "make",
+            "model",
+            "software"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "make": {
+              "$ref": "#/$defs/nullableString"
+            },
+            "model": {
+              "$ref": "#/$defs/nullableString"
+            },
+            "software": {
+              "$ref": "#/$defs/nullableString"
+            }
+          }
+        },
+        "fingerprint": {
+          "type": "object",
+          "required": [
+            "digest",
+            "dimensions",
+            "params"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "type": "object",
+              "required": [
+                "full",
+                "params"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "full": {
+                  "$ref": "#/$defs/sha256",
+                  "description": "ключ точного совпадения: spec + хэши всех параметров + размеры основного изображения и эскиза"
+                },
+                "params": {
+                  "$ref": "#/$defs/sha256",
+                  "description": "то же без размеров: «тот же профиль при другом разрешении»"
+                }
+              }
+            },
+            "dimensions": {
+              "type": "object",
+              "required": [
+                "width",
+                "height",
+                "thumb_width",
+                "thumb_height"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "width": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "height": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "thumb_width": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "thumb_height": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                }
+              }
+            },
+            "params": {
+              "type": "object",
+              "required": [
+                "dqt",
+                "dht",
+                "dqt_thumbnail",
+                "dht_thumbnail",
+                "exif",
+                "segments",
+                "exif_layout",
+                "makernote"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "dqt": {
+                  "$ref": "#/$defs/param"
+                },
+                "dht": {
+                  "$ref": "#/$defs/param"
+                },
+                "dqt_thumbnail": {
+                  "$ref": "#/$defs/param"
+                },
+                "dht_thumbnail": {
+                  "$ref": "#/$defs/param"
+                },
+                "exif": {
+                  "$ref": "#/$defs/param"
+                },
+                "segments": {
+                  "$ref": "#/$defs/param"
+                },
+                "exif_layout": {
+                  "$ref": "#/$defs/param"
+                },
+                "makernote": {
+                  "$ref": "#/$defs/param"
+                }
+              }
+            }
+          }
+        },
+        "descriptors": {
+          "description": "справочные атрибуты; следуют из хэшей/файла и для идентификации не нужны",
+          "type": "object",
+          "required": [
+            "sof_marker",
+            "progressive",
+            "chroma_sampling",
+            "restart_interval",
+            "quality_estimate",
+            "exif_byte_order"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sof_marker": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^FF[0-9A-F]{2}$"
+            },
+            "progressive": {
+              "type": "boolean"
+            },
+            "chroma_sampling": {
+              "$ref": "#/$defs/nullableString"
+            },
+            "restart_interval": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "quality_estimate": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 100
+            },
+            "exif_byte_order": {
+              "enum": [
+                "II",
+                "MM",
+                null
+              ]
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "object",
+          "required": [
+            "structure_flags",
+            "warnings"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "structure_flags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[!+][A-Z]+$"
+              },
+              "description": "!SYNC, !TRUNC, !NOEOI, +TRAIL"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "exif_parse_error",
+                  "makernote_ifd_not_found",
+                  "thumbnail_invalid"
+                ]
+              }
+            }
+          }
+        },
+        "analysis": {
+          "description": "только с --with thumb-sim; справочно, в идентификации не участвует",
+          "type": "object",
+          "required": [
+            "thumbnail"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "thumbnail": {
+              "type": "object",
+              "required": [
+                "present",
+                "decoded",
+                "similarity_percent",
+                "aspect_differs",
+                "orientation_mismatch",
+                "method"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "present": {
+                  "type": "boolean"
+                },
+                "decoded": {
+                  "type": "boolean"
+                },
+                "similarity_percent": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "aspect_differs": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "orientation_mismatch": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "method": {
+                  "const": "gray-pearson-correlation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errorRecord": {
+      "type": "object",
+      "required": [
+        "format",
+        "spec",
+        "hash_alg",
+        "file",
+        "status",
+        "error"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "jpegfp.extract/2"
+        },
+        "spec": {
+          "type": "string",
+          "pattern": "^jpegfp-fp/[0-9]+$"
+        },
+        "hash_alg": {
+          "const": "sha256"
+        },
+        "extracted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "file": {
+          "$ref": "#/$defs/file"
+        },
+        "status": {
+          "const": "error"
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "io_error",
+                "not_jpeg",
+                "parse_error"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

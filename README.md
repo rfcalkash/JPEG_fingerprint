@@ -22,7 +22,3 @@
 - `format` — форма JSON. `spec` — правила извлечения и нормализации: **любое** изменение разбора EXIF/MakerNote,
   нормализации раскладки или набора параметров меняет хэши и требует нового `spec`. Записи с разными `spec` не сравнивать.
 
-## Тесты
-    python3 testdata/make_testdata.py            # пересоздать синтетические JPEG (нужен Pillow); результат закоммичен
-    sh testdata/run_golden.sh build/jpegfp  # вывод == testdata/expected.ndjson
-    build/jpegfp --no-timestamp --with thumb-sim testdata | python3 testdata/validate_schema.py
